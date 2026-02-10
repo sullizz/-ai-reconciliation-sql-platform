@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jd.reconciliation.mapper.ReconciliationSqlMapper">
+
+    <resultMap id="BaseResultMap" type="com.jd.reconciliation.entity.ReconciliationSql">
+        <id column="id" property="id"/>
+        <result column="config_id" property="configId"/>
+        <result column="sql_content" property="sqlContent"/>
+        <result column="sql_version" property="sqlVersion"/>
+        <result column="generated_by" property="generatedBy"/>
+        <result column="generated_time" property="generatedTime"/>
+    </resultMap>
+
+    <select id="selectPageWithConfig" resultMap="DetailResultMap">
+        SELECT
+            s.*,
+            c.name AS config_name,
+            c.description AS config_description,
+            c.check_type AS check_type,
+            c.check_mode AS check_mode
+        FROM reconciliation_sql s
+        LEFT JOIN reconciliation_config c ON s.config_id = c.id
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND c.name LIKE CONCAT('%', #{keyword}, '%')
+            </if>
+        </where>
+        ORDER BY s.generated_time DESC
+    </select>
+
+    <resultMap id="DetailResultMap" type="com.jd.reconciliation.entity.ReconciliationSql" extends="BaseResultMap">
+        <result column="config_name" property="configName"/>
+        <result column="config_description" property="configDescription"/>
+        <result column="check_type" property="checkType"/>
+        <result column="check_mode" property="checkMode"/>
+    </resultMap>
+
+</mapper>
