@@ -23,6 +23,7 @@ public class MyMetaObjectHandler implements MetaObjectHandler {
         log.debug("开始插入填充...");
         this.strictInsertFill(metaObject, "createdTime", LocalDateTime.class, LocalDateTime.now());
         this.strictInsertFill(metaObject, "updatedTime", LocalDateTime.class, LocalDateTime.now());
+        this.strictInsertFill(metaObject, "generatedTime", LocalDateTime.class, LocalDateTime.now());
     }
 
     @Override

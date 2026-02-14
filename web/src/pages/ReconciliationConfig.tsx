@@ -269,7 +269,7 @@ const ReconciliationConfig: React.FC = () => {
       });
 
       applyChatResponse(response);
-      message.success('SQL已根据你的要求更新');
+      message.success(response.sqlUpdated === false ? '已返回解释' : 'SQL已根据你的要求更新');
     } catch (error: any) {
       message.error(error.message || '继续对话失败');
     } finally {
@@ -278,7 +278,7 @@ const ReconciliationConfig: React.FC = () => {
   };
 
   const applyChatResponse = (response: GenerateSqlResponse) => {
-    if (response.sql) {
+    if (response.sqlUpdated === true && response.sql) {
       setGeneratedSql(response.sql);
     }
     setSuggestions(response.suggestions || []);
@@ -288,7 +288,10 @@ const ReconciliationConfig: React.FC = () => {
 
     const assistantMessage = response.hasQuestion && response.question
       ? response.question
-      : '已完成SQL调整，请查看上方最新SQL。';
+      : (response.assistantMessage?.trim()
+        || (response.sqlUpdated === false
+          ? '已完成原因说明，如需改SQL请继续描述你的修改诉求。'
+          : '已完成SQL调整，请查看上方最新SQL。'));
 
     setPendingQuestion(response.hasQuestion && response.question ? response.question : null);
     setChatMessages((prev) => [
@@ -498,7 +501,7 @@ const ReconciliationConfig: React.FC = () => {
                     rows={3}
                     value={chatInput}
                     onChange={(event) => setChatInput(event.target.value)}
-                    placeholder="例如：把时间范围改成最近7天，并增加订单状态过滤"
+                    placeholder="例如：为什么这里用FULL OUTER JOIN？ / 把时间范围改成最近7天并改成LEFT JOIN"
                   />
                 </Form.Item>
 
@@ -509,7 +512,7 @@ const ReconciliationConfig: React.FC = () => {
                     onClick={handleContinueChat}
                     disabled={!conversationId}
                   >
-                    发送给LLM并更新SQL
+                    发送给LLM
                   </Button>
                 </div>
               </div>

@@ -37,6 +37,16 @@ public class GenerateSqlResponse {
      */
     private java.util.List<String> suggestions;
 
+    /**
+     * 助手文本回复（可用于解释SQL）
+     */
+    private String assistantMessage;
+
+    /**
+     * 是否更新了SQL
+     */
+    private Boolean sqlUpdated;
+
     // Getters and Setters
 
     public String getConversationId() {
@@ -85,5 +95,21 @@ public class GenerateSqlResponse {
 
     public void setSuggestions(java.util.List<String> suggestions) {
         this.suggestions = suggestions;
+    }
+
+    public String getAssistantMessage() {
+        return assistantMessage;
+    }
+
+    public void setAssistantMessage(String assistantMessage) {
+        this.assistantMessage = assistantMessage;
+    }
+
+    public Boolean getSqlUpdated() {
+        return sqlUpdated;
+    }
+
+    public void setSqlUpdated(Boolean sqlUpdated) {
+        this.sqlUpdated = sqlUpdated;
     }
 }

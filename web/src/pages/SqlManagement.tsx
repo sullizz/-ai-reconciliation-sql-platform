@@ -7,6 +7,14 @@ import dayjs from 'dayjs';
 
 const { Search } = Input;
 
+const formatDateTime = (time?: string, format = 'YYYY-MM-DD HH:mm') => {
+  if (!time) {
+    return '-';
+  }
+  const value = dayjs(time);
+  return value.isValid() ? value.format(format) : '-';
+};
+
 const SqlManagement: React.FC = () => {
   const [sqlList, setSqlList] = useState<SqlListItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -155,7 +163,7 @@ const SqlManagement: React.FC = () => {
       dataIndex: 'generatedTime',
       key: 'generatedTime',
       width: 180,
-      render: (time: string) => dayjs(time).format('YYYY-MM-DD HH:mm'),
+      render: (time: string) => formatDateTime(time, 'YYYY-MM-DD HH:mm'),
     },
     {
       title: '操作',
@@ -237,7 +245,7 @@ const SqlManagement: React.FC = () => {
             <Descriptions title="基本信息" bordered column={2} size="small">
               <Descriptions.Item label="场景名称">{currentSql.config?.name}</Descriptions.Item>
               <Descriptions.Item label="创建时间">
-                {currentSql.generatedTime ? dayjs(currentSql.generatedTime).format('YYYY-MM-DD HH:mm:ss') : '-'}
+                {formatDateTime(currentSql.sql?.generatedTime ?? currentSql.generatedTime, 'YYYY-MM-DD HH:mm:ss')}
               </Descriptions.Item>
               <Descriptions.Item label="核对类型">{currentSql.config?.checkType}</Descriptions.Item>
               <Descriptions.Item label="核对方式">

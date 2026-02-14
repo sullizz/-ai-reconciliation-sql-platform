@@ -198,6 +198,8 @@ export interface GenerateSqlResponse {
   hasQuestion: boolean;
   question?: string;
   suggestions: string[];
+  assistantMessage?: string;
+  sqlUpdated?: boolean;
 }
 
 export interface ContinueChatRequest {

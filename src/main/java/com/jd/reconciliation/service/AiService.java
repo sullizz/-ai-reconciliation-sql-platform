@@ -15,6 +15,8 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * AI服务 - 生成核对SQL
@@ -126,7 +128,9 @@ public class AiService {
         // 添加系统提示
         messages.add(Map.of("role", "system", "content",
                 "你是一个Hive SQL专家，专门生成数据核对SQL。" +
-                "根据用户的反馈和要求，优化或修改之前生成的SQL。"));
+                "根据用户的反馈和要求，优化或修改之前生成的SQL。" +
+                "如果用户是在询问原因、解释逻辑或讨论方案，请只给出清晰解释，不要强行输出SQL。" +
+                "如果用户明确要求修改SQL，请返回完整可执行SQL，建议放在```sql代码块中。"));
 
         // 添加历史对话
         for (AiConversation conv : history) {
@@ -142,13 +146,16 @@ public class AiService {
         // 调用AI模型
         String aiResponse = callAIWithMessages(messages);
 
-        // 解析AI响应
-        GenerateSqlResponse response = parseAIResponse(aiResponse);
+        // 解析AI响应（可能返回SQL，也可能仅返回解释）
+        GenerateSqlResponse response = parseContinueChatResponse(aiResponse);
         response.setConversationId(request.getConversationId());
 
         // 保存新的对话记录
         saveConversation(request.getConversationId(), configId, "user", request.getUserMessage());
-        saveConversation(request.getConversationId(), configId, "assistant", response.getSql());
+        String assistantContent = Boolean.TRUE.equals(response.getSqlUpdated())
+                ? response.getSql()
+                : response.getAssistantMessage();
+        saveConversation(request.getConversationId(), configId, "assistant", assistantContent);
 
         return response;
     }
@@ -438,9 +445,14 @@ public class AiService {
         response.setIsComplete(true);
         response.setHasQuestion(false);
 
-        // 提取SQL（去掉```sql标记）
-        String sql = aiResponse.replaceAll("```sql\\s*", "").replaceAll("```", "").trim();
+        // 提取SQL（优先提取```sql代码块）
+        String sql = extractSqlFromText(aiResponse);
+        if (sql.isEmpty()) {
+            sql = aiResponse == null ? "" : aiResponse.trim();
+        }
         response.setSql(sql);
+        response.setSqlUpdated(true);
+        response.setAssistantMessage("SQL已生成，你可以继续提问或修改。");
 
         // 生成建议
         List<String> suggestions = new ArrayList<>();
@@ -449,6 +461,85 @@ public class AiService {
         response.setSuggestions(suggestions);
 
         return response;
+    }
+
+    /**
+     * 解析继续对话响应（兼容“更新SQL”与“仅解释原因”两种场景）
+     */
+    private GenerateSqlResponse parseContinueChatResponse(String aiResponse) {
+        GenerateSqlResponse response = new GenerateSqlResponse();
+        response.setIsComplete(true);
+        response.setHasQuestion(false);
+        response.setSuggestions(Collections.emptyList());
+
+        String sql = extractSqlFromText(aiResponse);
+        if (!sql.isEmpty()) {
+            response.setSql(sql);
+            response.setSqlUpdated(true);
+
+            String assistantMessage = removeSqlCodeBlock(aiResponse);
+            if (assistantMessage.isEmpty()) {
+                assistantMessage = "已按你的诉求更新SQL。";
+            }
+            response.setAssistantMessage(assistantMessage);
+            return response;
+        }
+
+        String plainText = aiResponse == null ? "" : aiResponse.trim();
+        response.setSql("");
+        response.setSqlUpdated(false);
+        response.setAssistantMessage(
+                plainText.isEmpty()
+                        ? "我已分析当前SQL。如果你希望我直接改写SQL，请明确你的修改要求。"
+                        : plainText
+        );
+        return response;
+    }
+
+    private String extractSqlFromText(String text) {
+        if (text == null || text.trim().isEmpty()) {
+            return "";
+        }
+
+        Matcher sqlBlockMatcher = Pattern.compile("(?is)```\\s*sql\\s*(.*?)```").matcher(text);
+        if (sqlBlockMatcher.find()) {
+            return sqlBlockMatcher.group(1).trim();
+        }
+
+        Matcher genericBlockMatcher = Pattern.compile("(?is)```(?:\\w+)?\\s*(.*?)```").matcher(text);
+        if (genericBlockMatcher.find()) {
+            String content = genericBlockMatcher.group(1).trim();
+            if (looksLikeSql(content)) {
+                return content;
+            }
+            return "";
+        }
+
+        String normalized = text.trim();
+        return looksLikeSql(normalized) ? normalized : "";
+    }
+
+    private boolean looksLikeSql(String text) {
+        if (text == null || text.isEmpty()) {
+            return false;
+        }
+        String normalized = text.trim().toLowerCase(Locale.ROOT);
+        return (normalized.contains("select") && normalized.contains("from"))
+                || normalized.startsWith("with ")
+                || normalized.startsWith("insert ")
+                || normalized.startsWith("update ")
+                || normalized.startsWith("delete ");
+    }
+
+    private String removeSqlCodeBlock(String text) {
+        if (text == null) {
+            return "";
+        }
+        String withoutSqlBlock = text.replaceFirst("(?is)```\\s*sql\\s*.*?```", "").trim();
+        if (!withoutSqlBlock.isEmpty()) {
+            return withoutSqlBlock;
+        }
+        return text.replaceFirst("(?is)```(?:\\w+)?\\s*.*?```", "").trim();
     }
 
     /**
